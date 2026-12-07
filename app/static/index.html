@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yaprak Hastalığı Tespiti</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/stil.css">
+</head>
+<body>
+<header>
+  <h1>Yaprak Hastalığı ve Zararlı Tespiti</h1>
+  <span id="model-bilgi"></span>
+</header>
+
+<nav>
+  <button class="sekme aktif" data-hedef="tespit">Yeni tespit</button>
+  <button class="sekme" data-hedef="gecmis">Geçmiş</button>
+  <button class="sekme" data-hedef="harita">Harita</button>
+</nav>
+
+<main>
+  <section id="tespit" class="panel aktif">
+    <div class="iki-sutun">
+      <form id="tespit-form" class="kart">
+        <label>Kullanıcı
+          <select name="kullanici_id" id="kullanici" required></select>
+        </label>
+        <label>Tarla
+          <select name="tarla_id" id="tarla"><option value="">(seçilmedi)</option></select>
+        </label>
+        <div class="satir">
+          <label>Enlem <input name="enlem" id="enlem" type="number" step="any"></label>
+          <label>Boylam <input name="boylam" id="boylam" type="number" step="any"></label>
+          <button type="button" id="konum-al" class="ikincil">Konumumu al</button>
+        </div>
+        <label class="yukle" id="yukle-alani">
+          <input type="file" name="goruntu" id="goruntu" accept="image/*" required hidden>
+          <img id="onizleme" alt="">
+          <span id="yukle-yazi">Yaprak fotoğrafı seçin veya buraya sürükleyin</span>
+        </label>
+        <button type="submit" id="gonder">Analiz et</button>
+        <p class="hata" id="hata"></p>
+      </form>
+
+      <div id="sonuc" class="kart gizli">
+        <p class="etiket" id="s-bitki"></p>
+        <h2 id="s-teshis"></h2>
+        <p id="s-uyari" class="uyari gizli">Güven düşük, bir uzmana danışmanız önerilir.</p>
+        <div id="s-olasiliklar"></div>
+        <h3>Belirtiler</h3>
+        <p id="s-belirti"></p>
+        <h3>Kültürel önlemler</h3>
+        <p id="s-onlem"></p>
+        <h3>Önerilen ilaçlama</h3>
+        <table id="s-ilac">
+          <thead><tr><th>#</th><th>Etken madde</th><th>Grup</th><th>Kod</th><th>Ne zaman</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="not">Kullanmadan önce ürünün ruhsatını BKÜ veritabanından kontrol edin, etiketteki doza uyun.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="gecmis" class="panel">
+    <div class="kart">
+      <table id="gecmis-tablo">
+        <thead><tr><th>#</th><th>Tarih</th><th>Kullanıcı</th><th>Tarla</th><th>Konum</th><th>Teşhis</th><th>Güven</th><th>Durum</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="harita" class="panel">
+    <div class="kart"><div id="harita-alani"></div></div>
+    <div class="kart">
+      <h3>Bölgesel özet</h3>
+      <table id="bolge-tablo">
+        <thead><tr><th>İl</th><th>İlçe</th><th>Teşhis</th><th>Tespit</th><th>Son tespit</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/uygulama.js"></script>
+</body>
+</html>
