@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+veri/
+modeller/*.pt
+.DS_Store
+kaggle.json
+
+# yerel dosyalar
+modeller/
+*.db
+*.sqlite3
