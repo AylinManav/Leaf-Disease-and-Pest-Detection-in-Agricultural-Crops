@@ -64,6 +64,23 @@ def tespit_goruntusu(tespit_id: int):
     return FileResponse(r["dosya_yolu"])
 
 
+@app.get("/tespit/{tespit_id}/isi-haritasi", include_in_schema=False)
+def isi_haritasi(tespit_id: int):
+    """Grad-CAM görüntüsü. Bir kez üretilir, sonra diskten verilir."""
+    r = db.tek("SELECT g.dosya_yolu FROM tespitler t JOIN goruntuler g ON g.goruntu_id = t.goruntu_id "
+               "WHERE t.tespit_id = ?", (tespit_id,))
+    if not r or not Path(r["dosya_yolu"]).exists():
+        raise HTTPException(404)
+    t = tahminci()
+    kaynak = Path(r["dosya_yolu"])
+    hedef = kaynak.with_name(f"{kaynak.stem}_cam_m{t.model_id}.jpg")
+    if not hedef.exists():
+        from PIL import Image
+        img, _ = t.isi_haritasi(Image.open(kaynak))
+        img.save(hedef, quality=90)
+    return FileResponse(hedef)
+
+
 @app.post("/tespit/{tespit_id}/geri-bildirim")
 def geri_bildirim(tespit_id: int, kullanici_id: int = Form(...), dogru_sinif_kodu: str = Form(...),
                   yorum: str | None = Form(None)):

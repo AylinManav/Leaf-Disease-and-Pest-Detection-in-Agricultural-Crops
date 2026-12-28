@@ -92,6 +92,13 @@ function sonucGoster(d) {
   $("#s-olasiliklar").innerHTML = d.alternatifler.map((a) =>
     `<div class="olasilik"><span>${a.ad_tr}</span><span>${yuzde(a.olasilik)}</span>
      <div class="cubuk"><div style="width:${a.olasilik * 100}%"></div></div></div>`).join("");
+  const id = d.ozet.tespit_id;
+  $("#s-orijinal").src = `/tespit/${id}/goruntu`;
+  $("#s-cam").removeAttribute("src");
+  $("#s-cam-yazi").textContent = "Isı haritası hazırlanıyor...";
+  $("#s-cam").onload = () => ($("#s-cam-yazi").textContent = "Grad-CAM");
+  $("#s-cam").onerror = () => ($("#s-cam-yazi").textContent = "Isı haritası üretilemedi");
+  $("#s-cam").src = `/tespit/${id}/isi-haritasi`;
   $("#s-belirti").textContent = d.hastalik.belirtiler || "-";
   $("#s-onlem").textContent = d.hastalik.kulturel_onlemler || "-";
   const ilac = d.ilaclama_onerileri;

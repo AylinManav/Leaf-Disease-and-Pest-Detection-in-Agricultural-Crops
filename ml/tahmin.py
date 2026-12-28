@@ -31,7 +31,10 @@ class Tahminci:
         self.model = model_olustur(paket["mimari"], len(self.siniflar), onegitimli=False)
         self.model.load_state_dict(paket["durum"])
         self.model.eval()
-        _, self.tf = donusumler(paket.get("goruntu_boyutu", C.GORUNTU_BOYUTU))
+        self.mimari = paket["mimari"]
+        self.boyut = paket.get("goruntu_boyutu", C.GORUNTU_BOYUTU)
+        _, self.tf = donusumler(self.boyut)
+        self._cam = None
 
     @torch.no_grad()
     def tahmin_et(self, goruntu: Image.Image, k: int = C.TOPK):
@@ -40,6 +43,15 @@ class Tahminci:
         p, i = olas.topk(k)
         sure = (time.perf_counter() - t0) * 1000
         return [(self.harita[int(ii)], float(pp)) for pp, ii in zip(p, i)], sure
+
+    def isi_haritasi(self, goruntu: Image.Image):
+        """Grad-CAM: en olası sınıf için modelin baktığı bölgeleri gösteren görüntü."""
+        from ml.gradcam import GradCAM, modelin_gordugu, ust_uste
+        if self._cam is None:
+            self._cam = GradCAM(self.model, self.mimari)
+        img = goruntu.convert("RGB")
+        harita, sinif = self._cam.harita(self.tf(img).unsqueeze(0))
+        return ust_uste(modelin_gordugu(img, self.boyut), harita), self.harita[sinif]
 
     def tespit(self, dosya: Path, kullanici_id: int, tarla_id=None, enlem=None, boylam=None) -> dict:
         veri = Path(dosya).read_bytes()
