@@ -3,12 +3,16 @@ REST API ve web arayüzü.
 Çalıştırma:  python arayuz.py   (veya: uvicorn app.api:app --reload)
 Arayüz: http://127.0.0.1:8000     API belgeleri: http://127.0.0.1:8000/docs
 """
+import hashlib
+import io
 import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image
+from starlette.concurrency import run_in_threadpool
 
 from database.db import Veritabani
 
@@ -53,10 +57,36 @@ async def tespit(goruntu: UploadFile = File(...), kullanici_id: int = Form(...),
                  boylam: float | None = Form(None)):
     if not (goruntu.content_type or "").startswith("image/"):
         raise HTTPException(400, "Görüntü dosyası yükleyin.")
-    with tempfile.NamedTemporaryFile(suffix=Path(goruntu.filename or "x.jpg").suffix, delete=False) as tmp:
-        tmp.write(await goruntu.read())
+    if not db.tek("SELECT 1 AS v FROM kullanicilar WHERE kullanici_id = ?", (kullanici_id,)):
+        raise HTTPException(404, "Kullanıcı bulunamadı.")
+    if tarla_id is not None and not db.tek("SELECT 1 AS v FROM tarlalar WHERE tarla_id = ? AND kullanici_id = ?",
+                                           (tarla_id, kullanici_id)):
+        raise HTTPException(400, "Bu tarla seçili kullanıcıya ait değil.")
+    if (enlem is None) != (boylam is None):
+        raise HTTPException(400, "Enlem ve boylamı birlikte girin ya da ikisini de boş bırakın.")
+    if enlem is not None and not (-90 <= enlem <= 90 and -180 <= boylam <= 180):
+        raise HTTPException(400, "Konum geçersiz: enlem -90 ile 90, boylam -180 ile 180 arasında olmalı.")
+
+    veri = await goruntu.read()
     try:
-        return tahminci().tespit(Path(tmp.name), kullanici_id, tarla_id, enlem, boylam)
+        Image.open(io.BytesIO(veri)).verify()
+    except Exception:
+        raise HTTPException(400, "Dosya okunamadı, geçerli bir görüntü değil.")
+
+    # Aynı fotoğraf başka bir kullanıcı ya da tarla adına daha önce yüklendiyse, kaydı karıştırmamak için reddet
+    sha = hashlib.sha256(veri).hexdigest()
+    onceki = db.tek("SELECT g.kullanici_id, g.tarla_id, MAX(t.tespit_id) AS tespit_id FROM goruntuler g "
+                    "LEFT JOIN tespitler t ON t.goruntu_id = g.goruntu_id WHERE g.sha256 = ? "
+                    "GROUP BY g.goruntu_id", (sha,))
+    if onceki and (onceki["kullanici_id"] != kullanici_id or onceki["tarla_id"] != tarla_id):
+        raise HTTPException(409, f"Bu fotoğraf daha önce başka bir kullanıcı ya da tarla için yüklenmiş "
+                                 f"(tespit #{onceki['tespit_id']}).")
+
+    with tempfile.NamedTemporaryFile(suffix=Path(goruntu.filename or "x.jpg").suffix, delete=False) as tmp:
+        tmp.write(veri)
+    try:
+        # Model çalışırken sunucu diğer istekleri bekletmesin
+        return await run_in_threadpool(tahminci().tespit, Path(tmp.name), kullanici_id, tarla_id, enlem, boylam)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
 
@@ -89,7 +119,6 @@ def isi_haritasi(tespit_id: int):
     kaynak = Path(r["dosya_yolu"])
     hedef = kaynak.with_name(f"{kaynak.stem}_cam_m{t.model_id}.jpg")
     if not hedef.exists():
-        from PIL import Image
         img, _ = t.isi_haritasi(Image.open(kaynak))
         img.save(hedef, quality=90)
     return FileResponse(hedef)
@@ -98,6 +127,10 @@ def isi_haritasi(tespit_id: int):
 @app.post("/tespit/{tespit_id}/geri-bildirim")
 def geri_bildirim(tespit_id: int, kullanici_id: int = Form(...), dogru_sinif_kodu: str = Form(...),
                   yorum: str | None = Form(None)):
+    if not db.tek("SELECT 1 AS v FROM tespitler WHERE tespit_id = ?", (tespit_id,)):
+        raise HTTPException(404, "Tespit bulunamadı.")
+    if not db.tek("SELECT 1 AS v FROM kullanicilar WHERE kullanici_id = ?", (kullanici_id,)):
+        raise HTTPException(404, "Kullanıcı bulunamadı.")
     try:
         return {"durum": db.geri_bildirim(tespit_id, kullanici_id, dogru_sinif_kodu, yorum)}
     except ValueError as e:
@@ -106,7 +139,7 @@ def geri_bildirim(tespit_id: int, kullanici_id: int = Form(...), dogru_sinif_kod
 
 @app.get("/gecmis")
 def gecmis(kullanici: str | None = None, limit: int = 100):
-    return db.gecmis(kullanici, limit)
+    return db.gecmis(kullanici, max(1, min(limit, 500)))
 
 
 @app.get("/bolgesel-ozet")

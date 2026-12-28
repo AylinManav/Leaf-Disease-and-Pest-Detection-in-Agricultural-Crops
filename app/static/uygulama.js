@@ -1,5 +1,8 @@
 const $ = (s) => document.querySelector(s);
 const yuzde = (v) => (v * 100).toFixed(1) + "%";
+// Veritabanı zamanları UTC tutar; kullanıcıya kendi saatiyle gösterilir.
+const yerel = (s, saatli = true) => s ? new Date(s.replace(" ", "T") + "Z").toLocaleString("tr-TR",
+  saatli ? { dateStyle: "short", timeStyle: "short" } : { dateStyle: "short" }) : "";
 
 async function getir(url, secenek) {
   const r = await fetch(url, secenek);
@@ -113,7 +116,7 @@ async function gecmisYukle() {
   const g = await getir("/gecmis");
   $("#gecmis-tablo tbody").innerHTML = g.map((r) => `
     <tr class="tik" data-id="${r.tespit_id}">
-      <td>${r.tespit_id}</td><td>${(r.tespit_zamani || "").slice(0, 16)}</td><td>${r.kullanici}</td>
+      <td>${r.tespit_id}</td><td>${yerel(r.tespit_zamani)}</td><td>${r.kullanici}</td>
       <td>${r.tarla_adi || "-"}</td><td>${[r.il, r.ilce].filter(Boolean).join("/") || "-"}</td>
       <td>${r.teshis}</td><td>${r.guven_yuzde}%</td><td>${r.durum}</td>
     </tr>`).join("");
@@ -139,14 +142,16 @@ async function haritaYukle() {
   setTimeout(() => harita.invalidateSize(), 50);
   const g = await getir("/gecmis?limit=500");
   harita.eachLayer((l) => l instanceof L.CircleMarker && harita.removeLayer(l));
-  g.filter((r) => r.enlem != null && r.etmen_turu !== "saglikli").forEach((r) =>
+  const noktalar = g.filter((r) => r.enlem != null && r.boylam != null && r.etmen_turu !== "saglikli");
+  noktalar.forEach((r) =>
     L.circleMarker([r.enlem, r.boylam], { radius: 7, color: "#a15c00", fillOpacity: 0.6 })
-      .bindPopup(`<b>${r.teshis}</b><br>${r.tarla_adi || ""} ${r.il || ""}<br>${(r.tespit_zamani || "").slice(0, 10)}`)
+      .bindPopup(`<b>${r.teshis}</b><br>${r.tarla_adi || ""} ${r.il || ""}<br>${yerel(r.tespit_zamani, false)}`)
       .addTo(harita)
   );
+  if (noktalar.length) harita.fitBounds(noktalar.map((r) => [r.enlem, r.boylam]), { padding: [30, 30], maxZoom: 9 });
   const b = await getir("/bolgesel-ozet");
   $("#bolge-tablo tbody").innerHTML = b.map((r) =>
-    `<tr><td>${r.il}</td><td>${r.ilce || ""}</td><td>${r.teshis}</td><td>${r.tespit_sayisi}</td><td>${(r.son_tespit || "").slice(0, 10)}</td></tr>`
+    `<tr><td>${r.il}</td><td>${r.ilce || ""}</td><td>${r.teshis}</td><td>${r.tespit_sayisi}</td><td>${yerel(r.son_tespit, false)}</td></tr>`
   ).join("");
 }
 
