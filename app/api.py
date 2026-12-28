@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from database.db import Veritabani
@@ -39,7 +39,12 @@ def tahminci():
 
 @app.get("/", include_in_schema=False)
 def ana_sayfa():
-    return FileResponse(STATIK / "index.html")
+    # JS ve CSS adreslerine dosyanın değişme zamanı eklenir; dosya değişince tarayıcı yenisini indirir.
+    html = (STATIK / "index.html").read_text(encoding="utf-8")
+    for ad in ("uygulama.js", "stil.css"):
+        surum = int((STATIK / ad).stat().st_mtime)
+        html = html.replace(f"/static/{ad}", f"/static/{ad}?v={surum}")
+    return HTMLResponse(html)
 
 
 @app.post("/tespit")
