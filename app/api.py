@@ -20,6 +20,15 @@ db = Veritabani()
 _tahminci = None
 
 
+@app.middleware("http")
+async def onbellek_kontrolu(request, call_next):
+    """Tarayıcı arayüz dosyalarının eski sürümünü önbellekten kullanmasın, her açılışta kontrol etsin."""
+    yanit = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static"):
+        yanit.headers["Cache-Control"] = "no-cache"
+    return yanit
+
+
 def tahminci():
     global _tahminci
     if _tahminci is None:
